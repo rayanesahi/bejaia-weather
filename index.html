@@ -1,0 +1,741 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Béjaïa Weather</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Arabic:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js"></script>
+<style>
+:root {
+  color-scheme: dark;
+  --bg:#080d18; --panel:#111a2a; --panel2:#172338;
+  --text:#f4f7ff; --muted:#93a2ba; --blue:#65aaff;
+  --border:rgba(255,255,255,.09);
+}
+*{box-sizing:border-box}
+body{
+  margin:0;background:radial-gradient(ellipse at 50% -20%,#1b3a61 0%,#0b1424 48%,#080d18 100%);
+  color:var(--text);font-family:Inter,Arial,sans-serif;min-height:100vh;
+}
+header{
+  max-width:1250px;margin:auto;padding:25px 24px 12px;
+  display:flex;align-items:center;justify-content:space-between;gap:16px;
+}
+.brand{font-size:19px;font-weight:800;letter-spacing:-.7px}
+.brand span{color:var(--blue)}
+.header-right{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.status{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.dot{width:7px;height:7px;border-radius:50%;background:#39d98a}
+button,select{
+  background:var(--panel2);color:white;border:1px solid var(--border);
+  border-radius:12px;padding:10px 13px;font:inherit;cursor:pointer;
+}
+button:hover{border-color:var(--blue)}
+main{max-width:1250px;margin:auto;padding:20px 24px 60px}
+.location-row{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap}
+h1{font-size:clamp(30px,5vw,48px);letter-spacing:-2px;margin:12px 0 5px}
+.subtitle{color:var(--muted);font-size:13px}
+.updated{color:var(--muted);font-size:12px}
+.grid{display:grid;grid-template-columns:1.3fr .7fr;gap:17px;margin-top:24px}
+.panel{
+  background:linear-gradient(145deg,rgba(24,38,60,.94),rgba(14,23,39,.94));
+  border:1px solid var(--border);border-radius:23px;padding:23px;
+  box-shadow:0 15px 50px rgba(0,0,0,.12);
+}
+.current{min-height:290px;position:relative;overflow:hidden}
+.current:after{
+  content:"";position:absolute;width:260px;height:260px;border-radius:50%;
+  background:rgba(69,150,255,.12);filter:blur(45px);right:-40px;top:-40px;
+}
+.current-content{position:relative;z-index:1}
+.weather-main{display:flex;align-items:center;gap:22px;margin-top:15px}
+.big-icon{font-size:76px;line-height:1}
+.temperature{font-size:76px;font-weight:600;letter-spacing:-6px}
+.condition{font-size:17px;color:#d8e5f8}
+.feels{font-size:12px;color:var(--muted);margin-top:8px}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:28px}
+.metric{background:rgba(255,255,255,.045);padding:13px;border-radius:14px}
+.metric-label{font-size:11px;color:var(--muted)}
+.metric-value{font-size:17px;font-weight:700;margin-top:7px}
+.section-title{font-size:16px;font-weight:700;margin:0 0 17px}
+.side-stack{display:grid;gap:17px}
+.sun-row{display:flex;justify-content:space-between;gap:10px}
+.sun-item{font-size:13px;color:var(--muted)}
+.sun-item strong{display:block;color:white;font-size:18px;margin-top:7px}
+.forecast{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:9px}
+.day{
+  text-align:center;background:rgba(255,255,255,.045);
+  border-radius:14px;padding:13px 5px;
+}
+.day-name{font-size:11px;color:var(--muted)}
+.day-icon{font-size:25px;margin:12px 0}
+.day-temp{font-size:13px;font-weight:700}
+.day-rain{font-size:10px;color:#75baff;margin-top:8px}
+.lower{display:grid;grid-template-columns:1fr 1fr;gap:17px;margin-top:17px}
+.chart-wrap{height:220px;position:relative}
+.hourly{display:flex;overflow-x:auto;gap:10px;padding-bottom:7px}
+.hour{
+  min-width:68px;text-align:center;padding:12px 7px;
+  background:rgba(255,255,255,.045);border-radius:13px;
+}
+.hour small{color:var(--muted);font-size:11px}
+.hour .ico{font-size:23px;margin:10px 0}
+.hour strong{font-size:14px}
+#map{height:320px;border-radius:16px;overflow:hidden}
+.alerts{display:grid;gap:9px}
+.alert{
+  padding:13px;border-radius:13px;background:rgba(255,255,255,.045);
+  font-size:13px;line-height:1.5;
+}
+.alert.good{border-left:3px solid #39d98a}
+.alert.warn{border-left:3px solid #ffb84d}
+.alert.info{border-left:3px solid var(--blue)}
+.town-buttons{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}
+.town-buttons button{font-size:12px;padding:8px 11px}
+footer{text-align:center;color:var(--muted);font-size:11px;padding:30px}
+.sources{font-size:11px;color:var(--muted);line-height:1.7}
+@media(max-width:800px){
+ .grid,.lower{grid-template-columns:1fr}
+ .metrics{grid-template-columns:repeat(2,1fr)}
+ .forecast{grid-template-columns:repeat(4,1fr)}
+ .temperature{font-size:65px}
+}
+@media(max-width:430px){
+ header{padding:18px 15px}
+ main{padding:15px}
+ .panel{padding:17px}
+ .weather-main{gap:10px}
+ .big-icon{font-size:58px}
+ .temperature{font-size:59px}
+ .forecast{grid-template-columns:repeat(4,1fr)}
+}
+#installAppButton[hidden]{display:none}
+#installAppButton{border-color:rgba(101,170,255,.55);color:#b9d9ff}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+html[dir="rtl"] body{font-family:"Noto Sans Arabic",Tahoma,Arial,sans-serif}
+html[dir="rtl"] h1{letter-spacing:0}
+html[dir="rtl"] .temperature{letter-spacing:0}
+html[dir="rtl"] .current:after{right:auto;left:-40px}
+html[dir="rtl"] .alert{border-left:0;border-right:3px solid var(--blue)}
+html[dir="rtl"] .alert.good{border-right-color:#39d98a}
+html[dir="rtl"] .alert.warn{border-right-color:#ffb84d}
+html[dir="rtl"] .alert.info{border-right-color:var(--blue)}
+html[dir="rtl"] .sun-row{flex-direction:row-reverse}
+</style>
+
+<meta name="description" content="Live weather, forecasts, air quality and coastal conditions for all 52 communes of Béjaïa, Algeria.">
+<meta name="theme-color" content="#080d18">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Béjaïa Weather">
+</head>
+<body>
+<header>
+  <div class="brand">BÉJAÏA<span>.</span>WEATHER</div>
+  <div class="header-right">
+    <label class="sr-only" for="languageSelect">Language</label><select id="languageSelect" aria-label="Language" onchange="setLanguage(this.value)"><option value="en">🇬🇧 English</option><option value="fr">🇫🇷 Français</option><option value="ar">🇩🇿 العربية</option></select>
+    <div class="status"><span class="dot" id="statusDot"></span><span id="sourceStatus">Connecting...</span></div>
+    <button id="installAppButton" type="button" hidden><span data-i18n="installApp">＋ Install app</span></button>
+    <button onclick="refreshWeather()"><span data-i18n="refresh">↻ Refresh</span></button>
+  </div>
+</header>
+
+<main>
+  <div class="location-row">
+    <div>
+      <div class="subtitle" data-i18n="regionTag">ALGERIA · MEDITERRANEAN COAST</div>
+      <h1 id="placeName">Béjaïa</h1>
+      <div class="subtitle" id="dateText">Loading local time...</div>
+    </div>
+    <div>
+      <label for="townSelect" class="subtitle" style="display:block;margin-bottom:7px"><span data-i18n="communeLabel">YOUR COMMUNE / LOCAL FORECAST · 52 COMMUNES</span></label>
+      <select id="townSelect" onchange="changeTown(this.value)" aria-label="Choose your commune"></select>
+      <button type="button" onclick="useMyLocation()" style="margin-left:7px"><span data-i18n="useLocation">◎ Use my location</span></button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <section class="panel current">
+      <div class="current-content">
+        <div class="subtitle" data-i18n="currentConditions">CURRENT CONDITIONS</div>
+        <div class="weather-main">
+          <div class="big-icon" id="currentIcon">⛅</div>
+          <div>
+            <div class="temperature"><span id="temperature">--</span>°</div>
+            <div class="condition" id="condition">Fetching weather...</div>
+            <div class="feels">Feels like <span id="feels">--</span>°</div>
+          </div>
+        </div>
+        <div class="metrics">
+          <div class="metric"><div class="metric-label"> <span data-i18n="humidity">Humidity</span></div><div class="metric-value" id="humidity">--%</div></div>
+          <div class="metric"><div class="metric-label"> <span data-i18n="wind">Wind</span></div><div class="metric-value" id="wind">-- km/h</div></div>
+          <div class="metric"><div class="metric-label"> <span data-i18n="uv">UV index</span></div><div class="metric-value" id="uv">--</div></div>
+          <div class="metric"><div class="metric-label"> <span data-i18n="rainChance">Rain chance</span></div><div class="metric-value" id="rain">--%</div></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="side-stack">
+      <section class="panel">
+        <h2 class="section-title" data-i18n="sunDaylight">Sun & daylight</h2>
+        <div class="sun-row">
+          <div class="sun-item">☀ <span data-i18n="sunrise">Sunrise</span><strong id="sunrise">--:--</strong></div>
+          <div class="sun-item">🌙 <span data-i18n="sunset">Sunset</span><strong id="sunset">--:--</strong></div>
+        </div>
+        <div class="subtitle" style="margin-top:20px" id="daylight">Daylight duration: --</div>
+      </section>
+      <section class="panel">
+        <h2 class="section-title" data-i18n="weatherOutlook">Weather outlook</h2>
+        <div class="alerts" id="alerts">
+          <div class="alert info" data-i18n="checkingWeather">Checking local weather conditions...</div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <section class="panel" style="margin-top:17px">
+    <h2 class="section-title"><span data-i18n="sevenDay">7-day forecast</span> · <span id="forecastPlace">Béjaïa</span></h2>
+    <div class="forecast" id="forecast"></div>
+  </section>
+
+  <section class="panel" style="margin-top:17px">
+    <h2 class="section-title"><span data-i18n="hourlyForecast">Hourly forecast</span> · <span id="hourlyPlace">Béjaïa</span></h2>
+    <div class="hourly" id="hourly"></div>
+  </section>
+
+  <div class="lower">
+    <section class="panel">
+      <h2 class="section-title" data-i18n="temperature24">Temperature · next 24 hours</h2>
+      <div class="chart-wrap"><canvas id="tempChart"></canvas></div>
+    </section>
+    <section class="panel">
+      <h2 class="section-title" data-i18n="rainfall24">Rainfall · next 24 hours</h2>
+      <div class="chart-wrap"><canvas id="rainChart"></canvas></div>
+    </section>
+    <section class="panel">
+      <h2 class="section-title" data-i18n="airQuality">Air quality</h2>
+      <div class="weather-main">
+        <div class="big-icon">🌿</div>
+        <div>
+          <div style="font-size:34px;font-weight:700" id="aqi">--</div>
+          <div class="condition" id="aqiText">Air quality unavailable</div>
+        </div>
+      </div>
+      <div class="subtitle" style="margin-top:15px" id="airDetails">Waiting for air quality data...</div>
+    </section>
+    <section class="panel">
+      <h2 class="section-title" data-i18n="coastalConditions">Coastal conditions</h2>
+      <div class="weather-main">
+        <div class="big-icon">🌊</div>
+        <div>
+          <div style="font-size:34px;font-weight:700" id="seaTemp">--°</div>
+          <div class="condition" data-i18n="seaSurface">Sea surface temperature</div>
+        </div>
+      </div>
+      <div class="subtitle" style="margin-top:15px" id="seaDetails">Marine data loading...</div>
+    </section>
+  </div>
+
+  <section class="panel" style="margin-top:17px">
+    <h2 class="section-title" data-i18n="regionMap">Béjaïa region</h2>
+    <div id="map"></div>
+    <div class="subtitle" style="margin-top:12px"><span data-i18n="mapExplanation">The list covers all 52 communes of Béjaïa wilaya. Select your commune to load its own forecast point. Blue markers show the main reference towns; the green marker shows the selected forecast point.</span></div>
+  </section>
+
+  <section class="panel" style="margin-top:17px">
+    <h2 class="section-title" data-i18n="weatherRadar">Weather radar</h2>
+    <div class="subtitle" style="margin-bottom:13px"><span data-i18n="radarIntro">OpenFreeMap basemap · RainViewer precipitation radar</span> · <span id="radarStatus">Loading radar…</span></div>
+    <div id="radar" style="height:300px;border-radius:16px;overflow:hidden"></div>
+  </section>
+
+  <section class="panel" style="margin-top:17px">
+    <h2 class="section-title" data-i18n="dataSources">Data sources</h2>
+    <div class="sources" id="sourceDetails">
+      <span data-i18n="sourceDescription">Weather: Open-Meteo · Backup: wttr.in<br>Commune coordinates: Open-Meteo Geocoding / GeoNames · Maps: OpenFreeMap / OpenMapTiles / OpenStreetMap · Radar: RainViewer<br>Weather updates automatically every 15 minutes. Forecasts use the nearest available model grid point for each commune location, not a measuring station in every commune. For the most local estimate, use the GPS location button.</span>
+    </div>
+  </section>
+</main>
+
+<footer>BÉJAÏA WEATHER · Independent weather dashboard · Map data © OpenFreeMap, © OpenMapTiles, © OpenStreetMap contributors · Weather radar by <a href="https://www.rainviewer.com/" target="_blank" rel="noopener" style="color:inherit">RainViewer</a></footer>
+
+<script>
+const translations = {
+ en: {
+  regionTag:"ALGERIA · MEDITERRANEAN COAST", communeLabel:"YOUR COMMUNE / LOCAL FORECAST · 52 COMMUNES", useLocation:"◎ Use my location", currentConditions:"CURRENT CONDITIONS", humidity:"Humidity", wind:"Wind", uv:"UV index", rainChance:"Rain chance", sunDaylight:"Sun & daylight", sunrise:"Sunrise", sunset:"Sunset", weatherOutlook:"Weather outlook", checkingWeather:"Checking local weather conditions...", sevenDay:"7-day forecast", hourlyForecast:"Hourly forecast", temperature24:"Temperature · next 24 hours", rainfall24:"Rainfall · next 24 hours", airQuality:"Air quality", coastalConditions:"Coastal conditions", seaSurface:"Sea surface temperature", regionMap:"Béjaïa region", weatherRadar:"Weather radar", dataSources:"Data sources", refresh:"↻ Refresh", installApp:"＋ Install app", mapExplanation:"The list covers all 52 communes of Béjaïa wilaya. Select your commune to load its own forecast point. Blue markers show the main reference towns; the green marker shows the selected forecast point.", radarIntro:"OpenFreeMap basemap · RainViewer precipitation radar", sourceDescription:"Weather: Open-Meteo · Backup: wttr.in<br>Commune coordinates: Open-Meteo Geocoding / GeoNames · Maps: OpenFreeMap / OpenMapTiles / OpenStreetMap · Radar: RainViewer<br>Weather updates automatically every 15 minutes. Forecasts use the nearest available model grid point for each commune location, not a measuring station in every commune. For the most local estimate, use the GPS location button.", loadingTime:"Loading local time...", feelsLike:"Feels like", daylightDuration:"Daylight duration", today:"Today", tomorrow:"Tomorrow", now:"Now", unknown:"Unknown", clearSky:"Clear sky", mainlyClear:"Mainly clear", partlyCloudy:"Partly cloudy", overcast:"Overcast", fog:"Fog", rimeFog:"Rime fog", lightDrizzle:"Light drizzle", drizzle:"Drizzle", heavyDrizzle:"Heavy drizzle", lightRain:"Light rain", rain:"Rain", heavyRain:"Heavy rain", lightSnow:"Light snow", snow:"Snow", heavySnow:"Heavy snow", rainShowers:"Rain showers", heavyShowers:"Heavy showers", thunderstorm:"Thunderstorm", thunderHail:"Thunderstorm with hail", severeThunder:"Severe thunderstorm", unavailable:"Unavailable", good:"Good", fair:"Fair", moderate:"Moderate", poor:"Poor", veryPoor:"Very poor", extremelyPoor:"Extremely poor", airUnavailable:"Air quality unavailable", airWaiting:"Waiting for air quality data...", airServiceError:"The air quality service did not respond.", marineLoading:"Marine data loading...", marineUnavailable:"Marine data unavailable for this location or at this time.", waveHeight:"Wave height", wavePeriod:"Wave period", highRain:"High chance of rain today", someRain:"Some chance of rain today", noRain:"No significant rainfall expected today.", highTemp:"High temperature expected", coldNight:"Cold conditions expected overnight", strongWind:"Strong winds currently reported", thunderNow:"Thunderstorm conditions are currently reported.", liveOpenMeteo:"Live · Open-Meteo", updating:"Updating…", loadingCommune:"Loading commune forecast…", locationFinding:"Finding your location…", locationUnavailable:"Location unavailable", connectionUnavailable:"Connection unavailable", radarFetching:"Fetching latest radar frame…", radarUnavailable:"Radar temporarily unavailable — map still works", radarPast:"past observations", viewWeather:"View weather", installPrompt:"Install Béjaïa Weather", gpsDenied:"Location permission was denied. You can still choose your commune from the list.", gpsFailed:"Your location could not be determined. Please choose your commune from the list.", gpsUnsupported:"Location access is not supported by this browser.", lookupFailed:"Could not confidently locate this commune in Béjaïa province. Try the GPS option instead.", weatherFetchError:"Weather services could not be reached."
+ },
+ fr: {
+  regionTag:"ALGÉRIE · CÔTE MÉDITERRANÉENNE", communeLabel:"VOTRE COMMUNE / PRÉVISIONS LOCALES · 52 COMMUNES", useLocation:"◎ Utiliser ma position", currentConditions:"CONDITIONS ACTUELLES", humidity:"Humidité", wind:"Vent", uv:"Indice UV", rainChance:"Risque de pluie", sunDaylight:"Soleil et luminosité", sunrise:"Lever du soleil", sunset:"Coucher du soleil", weatherOutlook:"Aperçu météo", checkingWeather:"Vérification des conditions météo locales…", sevenDay:"Prévisions sur 7 jours", hourlyForecast:"Prévisions horaires", temperature24:"Température · prochaines 24 heures", rainfall24:"Précipitations · prochaines 24 heures", airQuality:"Qualité de l’air", coastalConditions:"Conditions côtières", seaSurface:"Température de la mer", regionMap:"Région de Béjaïa", weatherRadar:"Radar météo", dataSources:"Sources des données", refresh:"↻ Actualiser", installApp:"＋ Installer l’application", mapExplanation:"La liste couvre les 52 communes de la wilaya de Béjaïa. Choisissez votre commune pour afficher son point de prévision. Les marqueurs bleus indiquent les principales villes de référence ; le marqueur vert indique le point sélectionné.", radarIntro:"Fond de carte OpenFreeMap · Radar de précipitations RainViewer", sourceDescription:"Météo : Open-Meteo · Secours : wttr.in<br>Coordonnées des communes : Open-Meteo Geocoding / GeoNames · Cartes : OpenFreeMap / OpenMapTiles / OpenStreetMap · Radar : RainViewer<br>Les données météo sont actualisées automatiquement toutes les 15 minutes. Les prévisions utilisent le point de grille de modèle le plus proche de chaque commune, et non une station météo présente dans chaque commune. Pour une estimation plus locale, utilisez le bouton de géolocalisation.", loadingTime:"Chargement de l’heure locale…", feelsLike:"Ressenti", daylightDuration:"Durée du jour", today:"Aujourd’hui", tomorrow:"Demain", now:"Maintenant", unknown:"Inconnu", clearSky:"Ciel dégagé", mainlyClear:"Généralement dégagé", partlyCloudy:"Partiellement nuageux", overcast:"Couvert", fog:"Brouillard", rimeFog:"Brouillard givrant", lightDrizzle:"Bruine faible", drizzle:"Bruine", heavyDrizzle:"Forte bruine", lightRain:"Pluie faible", rain:"Pluie", heavyRain:"Forte pluie", lightSnow:"Neige faible", snow:"Neige", heavySnow:"Forte neige", rainShowers:"Averses", heavyShowers:"Fortes averses", thunderstorm:"Orage", thunderHail:"Orage avec grêle", severeThunder:"Orage violent", unavailable:"Indisponible", good:"Bonne", fair:"Correcte", moderate:"Moyenne", poor:"Mauvaise", veryPoor:"Très mauvaise", extremelyPoor:"Extrêmement mauvaise", airUnavailable:"Qualité de l’air indisponible", airWaiting:"En attente des données sur la qualité de l’air…", airServiceError:"Le service de qualité de l’air n’a pas répondu.", marineLoading:"Chargement des données marines…", marineUnavailable:"Données marines indisponibles pour cet endroit ou à cette heure.", waveHeight:"Hauteur des vagues", wavePeriod:"Période des vagues", highRain:"Forte probabilité de pluie aujourd’hui", someRain:"Risque de pluie aujourd’hui", noRain:"Aucune précipitation importante prévue aujourd’hui.", highTemp:"Température élevée prévue", coldNight:"Températures froides prévues cette nuit", strongWind:"Vent fort actuellement signalé", thunderNow:"Des conditions orageuses sont actuellement signalées.", liveOpenMeteo:"En direct · Open-Meteo", updating:"Actualisation…", loadingCommune:"Chargement des prévisions de la commune…", locationFinding:"Recherche de votre position…", locationUnavailable:"Position indisponible", connectionUnavailable:"Connexion indisponible", radarFetching:"Récupération de la dernière image radar…", radarUnavailable:"Radar temporairement indisponible — la carte reste accessible", radarPast:"observations passées", viewWeather:"Voir la météo", installPrompt:"Installer Béjaïa Weather", gpsDenied:"L’accès à la position a été refusé. Vous pouvez toujours choisir votre commune dans la liste.", gpsFailed:"Votre position n’a pas pu être déterminée. Choisissez votre commune dans la liste.", gpsUnsupported:"La géolocalisation n’est pas prise en charge par ce navigateur.", lookupFailed:"Impossible de localiser cette commune avec certitude dans la wilaya de Béjaïa. Essayez plutôt la géolocalisation.", weatherFetchError:"Les services météo sont injoignables."
+ },
+ ar: {
+  regionTag:"الجزائر · ساحل البحر الأبيض المتوسط", communeLabel:"بلديتك / توقعات الطقس المحلية · 52 بلدية", useLocation:"◎ تحديد موقعي", currentConditions:"حالة الطقس الآن", humidity:"الرطوبة", wind:"الرياح", uv:"مؤشر الأشعة فوق البنفسجية", rainChance:"احتمال الأمطار", sunDaylight:"الشمس ومدة النهار", sunrise:"شروق الشمس", sunset:"غروب الشمس", weatherOutlook:"نظرة عامة على الطقس", checkingWeather:"جارٍ التحقق من حالة الطقس المحلية...", sevenDay:"توقعات 7 أيام", hourlyForecast:"التوقعات بالساعة", temperature24:"درجة الحرارة · الساعات الـ24 القادمة", rainfall24:"الأمطار · الساعات الـ24 القادمة", airQuality:"جودة الهواء", coastalConditions:"حالة الساحل", seaSurface:"درجة حرارة سطح البحر", regionMap:"منطقة بجاية", weatherRadar:"رادار الطقس", dataSources:"مصادر البيانات", refresh:"↻ تحديث", installApp:"＋ تثبيت التطبيق", mapExplanation:"تشمل القائمة جميع بلديات ولاية بجاية الـ52. اختر بلديتك لعرض نقطة التوقعات الخاصة بها. تشير العلامات الزرقاء إلى المدن المرجعية، وتشير العلامة الخضراء إلى الموقع المحدد.", radarIntro:"خريطة OpenFreeMap · رادار الأمطار RainViewer", sourceDescription:"الطقس: Open-Meteo · المصدر الاحتياطي: wttr.in<br>إحداثيات البلديات: Open-Meteo Geocoding / GeoNames · الخرائط: OpenFreeMap / OpenMapTiles / OpenStreetMap · الرادار: RainViewer<br>يتم تحديث الطقس تلقائياً كل 15 دقيقة. تعتمد التوقعات على أقرب نقطة شبكة متاحة في نموذج الطقس لكل بلدية، وليس على محطة قياس موجودة داخل كل بلدية. للحصول على تقدير أقرب إلى موقعك، استخدم زر تحديد الموقع.", loadingTime:"جارٍ تحميل التوقيت المحلي...", feelsLike:"المحسوسة", daylightDuration:"مدة النهار", today:"اليوم", tomorrow:"غداً", now:"الآن", unknown:"غير معروف", clearSky:"سماء صافية", mainlyClear:"صحو غالباً", partlyCloudy:"غائم جزئياً", overcast:"غائم كلياً", fog:"ضباب", rimeFog:"ضباب متجمد", lightDrizzle:"رذاذ خفيف", drizzle:"رذاذ", heavyDrizzle:"رذاذ كثيف", lightRain:"أمطار خفيفة", rain:"أمطار", heavyRain:"أمطار غزيرة", lightSnow:"ثلوج خفيفة", snow:"ثلوج", heavySnow:"ثلوج كثيفة", rainShowers:"زخات مطر", heavyShowers:"زخات مطر غزيرة", thunderstorm:"عاصفة رعدية", thunderHail:"عاصفة رعدية مع البَرَد", severeThunder:"عاصفة رعدية قوية", unavailable:"غير متوفر", good:"جيدة", fair:"مقبولة", moderate:"متوسطة", poor:"رديئة", veryPoor:"رديئة جداً", extremelyPoor:"رديئة للغاية", airUnavailable:"جودة الهواء غير متوفرة", airWaiting:"في انتظار بيانات جودة الهواء...", airServiceError:"لم تستجب خدمة جودة الهواء.", marineLoading:"جارٍ تحميل بيانات البحر...", marineUnavailable:"بيانات البحر غير متوفرة لهذا الموقع أو في هذا الوقت.", waveHeight:"ارتفاع الأمواج", wavePeriod:"مدة الموجة", highRain:"احتمال كبير لهطول الأمطار اليوم", someRain:"هناك احتمال لهطول الأمطار اليوم", noRain:"لا يُتوقع هطول أمطار مهمة اليوم.", highTemp:"درجات حرارة مرتفعة متوقعة", coldNight:"طقس بارد متوقع خلال الليل", strongWind:"رياح قوية مسجلة حالياً", thunderNow:"توجد حالياً أحوال جوية رعدية.", liveOpenMeteo:"مباشر · Open-Meteo", updating:"جارٍ التحديث…", loadingCommune:"جارٍ تحميل توقعات البلدية…", locationFinding:"جارٍ تحديد موقعك…", locationUnavailable:"الموقع غير متاح", connectionUnavailable:"الاتصال غير متاح", radarFetching:"جارٍ تحميل أحدث صورة للرادار…", radarUnavailable:"الرادار غير متاح مؤقتاً — الخريطة ما زالت تعمل", radarPast:"رصد سابق", viewWeather:"عرض الطقس", installPrompt:"تثبيت بجاية للطقس", gpsDenied:"تم رفض إذن تحديد الموقع. يمكنك اختيار بلديتك من القائمة.", gpsFailed:"تعذر تحديد موقعك. يرجى اختيار بلديتك من القائمة.", gpsUnsupported:"هذا المتصفح لا يدعم تحديد الموقع.", lookupFailed:"تعذر تحديد موقع هذه البلدية بدقة داخل ولاية بجاية. جرّب خيار تحديد الموقع.", weatherFetchError:"تعذر الاتصال بخدمات الطقس."
+ }
+};
+let currentLanguage = localStorage.getItem('bejaia-weather-language') || ((navigator.language||'en').toLowerCase().startsWith('ar')?'ar':(navigator.language||'').toLowerCase().startsWith('fr')?'fr':'en');
+function tr(key){return (translations[currentLanguage]&&translations[currentLanguage][key])||translations.en[key]||key;}
+function applyTranslations(){
+ const lang=currentLanguage;
+ document.documentElement.lang=lang;
+ document.documentElement.dir=lang==='ar'?'rtl':'ltr';
+ document.title=lang==='ar'?'طقس بجاية | Béjaïa Weather':lang==='fr'?'Météo Béjaïa | Béjaïa Weather':'Béjaïa Weather';
+ document.querySelectorAll('[data-i18n]').forEach(el=>{const key=el.getAttribute('data-i18n'); if(translations[lang][key]) el.innerHTML=translations[lang][key];});
+ const select=document.getElementById('languageSelect'); if(select) select.value=lang;
+ const town=document.getElementById('townSelect'); if(town) town.setAttribute('aria-label',lang==='ar'?'اختر بلديتك':lang==='fr'?'Choisissez votre commune':'Choose your commune');
+ updateDate();
+ if(typeof refreshLanguageDependent==='function') refreshLanguageDependent();
+}
+function setLanguage(lang){if(!translations[lang])return;currentLanguage=lang;localStorage.setItem('bejaia-weather-language',lang);applyTranslations();}
+function refreshLanguageDependent(){
+ const feels=document.querySelector('.feels'); if(feels) feels.firstChild.textContent=tr('feelsLike')+' ';
+ const daylight=document.getElementById('daylight'); if(daylight && daylight.dataset.hours) daylight.textContent=tr('daylightDuration')+': '+daylight.dataset.hours;
+ if(tempChart && rainChart){tempChart.options.scales.x.ticks.callback=(v,i)=>tempChart.data.labels[i];tempChart.update();rainChart.update();}
+}
+
+// Main reference towns have fixed, checked coordinates. Other communes are
+// resolved on demand through Open-Meteo Geocoding (no API key required).
+const towns = {
+  "Bejaia": {name:"Béjaïa",lat:36.7525,lon:5.0555},
+  "Tichy": {name:"Tichy",lat:36.6725,lon:5.1581},
+  "Aokas": {name:"Aokas",lat:36.6383,lon:5.2486},
+  "Kherrata": {name:"Kherrata",lat:36.4914,lon:5.2789},
+  "Sidi Aich": {name:"Sidi Aïch",lat:36.6147,lon:4.6856},
+  "Akbou": {name:"Akbou",lat:36.4575,lon:4.5349},
+  "El Kseur": {name:"El Kseur",lat:36.6794,lon:4.8556}
+};
+const communes = [
+  "Adekar","Aït R'zine","Aït-Smaïl","Akbou","Akfadou","Amalou","Amizour","Aokas",
+  "Barbacha","Béjaïa","Béni Djellil","Béni Ksila","Béni Mellikeche","Boudjellil",
+  "Bouhamza","Boukhelifa","Chellata","Chemini","Darguina","Draâ El Kaïd",
+  "El Flaye","El Kseur","Fenaïa Ilmaten","Ferraoun","Ighil Ali","Ighram",
+  "Kendira","Kherrata","Leflaye","M'cisna","Melbou","Oued Ghir","Ouzellaguen",
+  "Seddouk","Semaoun","Sidi Aïch","Sidi Ayad","Souk El Tenine","Souk Oufella","Tala Hamza",
+  "Tamokra","Tamridjet","Taourirt Ighil","Taskriout","Tazmalt","Tibane","Tichy",
+  "Tifra","Timezrit","Tinabdher","Tizi N'Berber","Toudja"
+];
+const geocodeCache = {};
+let currentTown="Bejaia", mainMap, radarMap, tempChart, rainChart, radarLayerReady=false, weatherRequest=0, currentMarker=null;
+const $=id=>document.getElementById(id);
+const weatherCodes={
+  0:["Clear sky","☀️"],1:["Mainly clear","🌤️"],2:["Partly cloudy","⛅"],
+  3:["Overcast","☁️"],45:["Fog","🌫️"],48:["Rime fog","🌫️"],
+  51:["Light drizzle","🌦️"],53:["Drizzle","🌦️"],55:["Heavy drizzle","🌧️"],
+  61:["Light rain","🌦️"],63:["Rain","🌧️"],65:["Heavy rain","🌧️"],
+  71:["Light snow","🌨️"],73:["Snow","🌨️"],75:["Heavy snow","❄️"],
+  80:["Rain showers","🌦️"],81:["Rain showers","🌧️"],82:["Heavy showers","⛈️"],
+  95:["Thunderstorm","⛈️"],96:["Thunderstorm with hail","⛈️"],99:["Severe thunderstorm","⛈️"]
+};
+function weather(code){
+ const keys={0:"clearSky",1:"mainlyClear",2:"partlyCloudy",3:"overcast",45:"fog",48:"rimeFog",51:"lightDrizzle",53:"drizzle",55:"heavyDrizzle",61:"lightRain",63:"rain",65:"heavyRain",71:"lightSnow",73:"snow",75:"heavySnow",80:"rainShowers",81:"rainShowers",82:"heavyShowers",95:"thunderstorm",96:"thunderHail",99:"severeThunder"};
+ return [tr(keys[code]||"unknown"),weatherCodes[code]?.[1]||"🌡️"];
+}
+function timeOnly(value){return value?value.slice(11,16):"--:--"}
+function dayName(date,i){
+  if(i===0)return tr("today");
+  if(i===1)return tr("tomorrow");
+  return new Date(date+"T12:00:00").toLocaleDateString(currentLanguage,{weekday:"short"});
+}
+function setSource(text,ok){
+  $("sourceStatus").textContent=text;
+  $("statusDot").style.background=ok?"#39d98a":"#ffb84d";
+}
+function updateDate(){
+  $("dateText").textContent=new Date().toLocaleString(currentLanguage==="en"?"en-GB":currentLanguage,{
+    weekday:"long",day:"numeric",month:"long",year:"numeric",
+    hour:"2-digit",minute:"2-digit",timeZone:"Africa/Algiers"
+  })+ (currentLanguage==="ar"?" · توقيت الجزائر":currentLanguage==="fr"?" · heure d’Algérie":" · Algeria time");
+}
+function communeKey(name){
+  if(name === "Béjaïa") return "Bejaia";
+  if(name === "Sidi Aïch") return "Sidi Aich";
+  return name;
+}
+function populateCommunes(){
+  const select=$("townSelect");
+  select.innerHTML = communes.map(name => `<option value="${communeKey(name)}">${name}</option>`).join("");
+  select.value = currentTown;
+}
+async function resolveCommune(name){
+  if(geocodeCache[name]) return geocodeCache[name];
+  const aliases = {
+    "Ferraoun":["Ferraoun","Feraoun"],
+    "Fenaïa Ilmaten":["Fenaia Ilmaten","Fenaia El Mathen","Ifelain Ilmathen"],
+    "Tinabdher":["Tinabdher","Tinebdar","Thinabdher"],
+    "Béni Mellikeche":["Beni Mellikeche","Beni-Mellikeche","Beni Melikeche"],
+    "Béni Ksila":["Beni Ksila","Beni K'sila"],
+    "Béni Djellil":["Beni Djellil","Beni Djelil"],
+    "Aït R'zine":["Ait R'zine","Ait Rizine","Ait R'zune"],
+    "Aït-Smaïl":["Ait Smail","Ait-Smail"],
+    "Draâ El Kaïd":["Draa El Kaid","Dra El Caid"],
+    "Tizi N'Berber":["Tizi N Berber","Tizi N'Berber"],
+    "Ouzellaguen":["Ouzellaguen","Ouzellagu en"]
+  };
+  const candidates = aliases[name] || [name];
+  const search = async (query) => {
+    const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=10&language=en&countryCode=DZ`;
+    const response = await fetch(url);
+    if(!response.ok) throw new Error("Location lookup failed");
+    const data = await response.json();
+    return data.results || [];
+  };
+  let results = [], qualified = true;
+  for(const candidate of candidates){
+    results = await search(`${candidate}, Bejaia`);
+    if(results.length) break;
+  }
+  if(!results.length){
+    qualified = false;
+    for(const candidate of candidates){
+      results = await search(candidate);
+      if(results.length) break;
+    }
+  }
+  const valid = results.filter(x => x.country_code === "DZ");
+  const inBejaia = valid.find(x => /bejaia|béjaïa/i.test(`${x.admin1||""} ${x.admin2||""} ${x.admin3||""}`));
+  const match = inBejaia || (qualified ? valid[0] : valid.find(x => x.name.toLowerCase().replace(/[^a-z]/g,"") === name.toLowerCase().replace(/[^a-z]/g,"")));
+  if(!match) throw new Error(`Could not confidently locate ${name} in Béjaïa province. Try the GPS option instead.`);
+  const place = {name, lat:match.latitude, lon:match.longitude, geocoded:true};
+  geocodeCache[name] = place;
+  return place;
+}
+function updateLocationLabels(t){
+  $("placeName").textContent=t.name;
+  $("forecastPlace").textContent=t.name;
+  $("hourlyPlace").textContent=t.name;
+}
+async function useMyLocation(){
+  if(!navigator.geolocation){ alert(tr("gpsUnsupported")); return; }
+  setSource(tr("locationFinding"),false);
+  navigator.geolocation.getCurrentPosition(async position => {
+    const t={name:"Your location",lat:position.coords.latitude,lon:position.coords.longitude,geocoded:true};
+    currentTown="__gps__";
+    towns[currentTown]=t;
+    updateLocationLabels(t);
+    if(mainMap){
+      mainMap.easeTo({center:[t.lon,t.lat],zoom:11});
+      if(currentMarker) currentMarker.setLngLat([t.lon,t.lat]);
+    }
+    if(radarMap) radarMap.easeTo({center:[t.lon,t.lat],zoom:7});
+    await refreshWeather();
+  }, error => {
+    setSource(tr("locationUnavailable"),false);
+    alert(error.code===1 ? tr("gpsDenied") : tr("gpsFailed"));
+  }, {enableHighAccuracy:true,timeout:12000,maximumAge:300000});
+}
+async function fetchPrimary(t){
+  const url=`https://api.open-meteo.com/v1/forecast?latitude=${t.lat}&longitude=${t.lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,rain,showers,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,uv_index,relative_humidity_2m&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max,precipitation_sum&timezone=Africa%2FAlgiers&forecast_days=7`;
+  const r=await fetch(url);
+  if(!r.ok)throw Error("Open-Meteo unavailable");
+  return r.json();
+}
+async function fetchBackup(t){
+  const url=`https://wttr.in/${encodeURIComponent(t.name)}?format=j1`;
+  const r=await fetch(url);
+  if(!r.ok)throw Error("Backup unavailable");
+  return r.json();
+}
+async function fetchAir(t){
+  const url=`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${t.lat}&longitude=${t.lon}&current=european_aqi,pm2_5,pm10,nitrogen_dioxide,ozone&timezone=Africa%2FAlgiers`;
+  const r=await fetch(url);
+  if(!r.ok)throw Error(tr("airUnavailable"));
+  return r.json();
+}
+async function fetchMarine(t){
+  const url=`https://marine-api.open-meteo.com/v1/marine?latitude=${t.lat}&longitude=${t.lon}&current=sea_surface_temperature,wave_height,wave_direction,wave_period&timezone=Africa%2FAlgiers`;
+  const r=await fetch(url);
+  if(!r.ok)throw Error("Marine data unavailable");
+  return r.json();
+}
+async function refreshWeather(){
+  updateDate();
+  const requestId=++weatherRequest;
+  let t=towns[currentTown];
+  setSource(tr("updating"),false);
+  try{
+    if(!t || !Number.isFinite(t.lat) || !Number.isFinite(t.lon)){
+      t=await resolveCommune(currentTown);
+      towns[currentTown]=t;
+    }
+    if(requestId!==weatherRequest) return;
+    updateLocationLabels(t);
+    if(mainMap){
+      mainMap.easeTo({center:[t.lon,t.lat],zoom:11});
+      if(currentMarker) currentMarker.setLngLat([t.lon,t.lat]);
+    }
+    if(radarMap) radarMap.easeTo({center:[t.lon,t.lat],zoom:7});
+    const data=await fetchPrimary(t);
+    if(requestId!==weatherRequest) return;
+    renderWeather(data);
+    setSource(tr("liveOpenMeteo"),true);
+    $("sourceDetails").innerHTML=tr("sourceDescription")+`<br><br>${currentLanguage==="ar"?"المصدر الحالي: Open-Meteo":currentLanguage==="fr"?"Source actuelle : Open-Meteo":"Current source: Open-Meteo"} · ${t.name} (${t.lat.toFixed(4)}, ${t.lon.toFixed(4)}).`;
+    loadExtras(t);
+  }catch(primaryError){
+    console.warn(primaryError);
+    try{
+      if(!t) throw primaryError;
+      if(t.geocoded) throw new Error("Backup skipped to avoid showing another commune's weather for this exact forecast point.");
+      const backup=await fetchBackup(t);
+      if(requestId!==weatherRequest) return;
+      renderBackup(backup);
+      setSource(currentLanguage==="ar"?"احتياطي · wttr.in":currentLanguage==="fr"?"Secours · wttr.in":"Backup · wttr.in",true);
+      $("sourceDetails").textContent=currentLanguage==="ar"?"المصدر الأساسي غير متاح. يتم عرض الحالة الحالية من المصدر الاحتياطي wttr.in.":currentLanguage==="fr"?"La source principale est indisponible. Les conditions actuelles proviennent du service de secours wttr.in.":"Primary source unavailable. Current conditions supplied by wttr.in backup. Detailed forecast charts may be unavailable while using backup data.";
+    }catch(backupError){
+      console.warn(backupError);
+      if(requestId!==weatherRequest) return;
+      setSource(tr("connectionUnavailable"),false);
+      $("condition").textContent=tr("weatherFetchError");
+      $("alerts").innerHTML = t?.geocoded
+        ? '<div class="alert warn">The exact-location forecast could not be loaded. The town-name backup was skipped so you are not shown another commune’s weather. Check your connection and try again.</div>'
+        : '<div class="alert warn">Both weather providers are unavailable. Check your internet connection and try again.</div>';
+    }
+  }
+}
+function renderWeather(d){
+  const c=d.current,h=d.hourly,day=d.daily;
+  const [desc,ico]=weather(c.weather_code);
+  $("temperature").textContent=Math.round(c.temperature_2m);
+  $("feels").textContent=Math.round(c.apparent_temperature);
+  $("condition").textContent=desc;
+  $("currentIcon").textContent=ico;
+  $("humidity").textContent=c.relative_humidity_2m+"%";
+  $("wind").textContent=Math.round(c.wind_speed_10m)+" km/h";
+  const hourIndex=Math.max(0,h.time.findIndex(x => x >= c.time));
+  $("uv").textContent=h.uv_index?.[hourIndex]?.toFixed(1)??"--";
+  $("rain").textContent=(h.precipitation_probability?.[hourIndex]??0)+"%";
+  $("sunrise").textContent=timeOnly(day.sunrise[0]);
+  $("sunset").textContent=timeOnly(day.sunset[0]);
+  const duration=(new Date(day.sunset[0])-new Date(day.sunrise[0]))/3600000;
+  $("daylight").dataset.hours=Math.floor(duration)+"h "+Math.round((duration%1)*60)+"m"; $("daylight").textContent=tr("daylightDuration")+": "+$("daylight").dataset.hours;
+  renderDays(day);
+  renderHours(h);
+  renderCharts(h);
+  makeAlerts(c,day,h);
+}
+function renderDays(d){
+  $("forecast").innerHTML=d.time.map((date,i)=>{
+    const [desc,ico]=weather(d.weather_code[i]);
+    return `<div class="day"><div class="day-name">${dayName(date,i)}</div>
+      <div class="day-icon" title="${desc}">${ico}</div>
+      <div class="day-temp">${Math.round(d.temperature_2m_max[i])}° / ${Math.round(d.temperature_2m_min[i])}°</div>
+      <div class="day-rain">☂ ${d.precipitation_probability_max[i]??0}%</div></div>`;
+  }).join("");
+}
+function renderHours(h){
+  const now=new Date();
+  let start=h.time.findIndex(x=>new Date(x)>=now);
+  if(start<0)start=0;
+  $("hourly").innerHTML=h.time.slice(start,start+24).map((time,j)=>{
+    const i=start+j,[desc,ico]=weather(h.weather_code[i]);
+    return `<div class="hour"><small>${j===0?tr("now"):timeOnly(time)}</small>
+      <div class="ico" title="${desc}">${ico}</div><strong>${Math.round(h.temperature_2m[i])}°</strong>
+      <small style="display:block;margin-top:7px">☂ ${h.precipitation_probability[i]??0}%</small></div>`;
+  }).join("");
+}
+function renderCharts(h){
+  const now=new Date();let start=h.time.findIndex(x=>new Date(x)>=now);
+  if(start<0)start=0;
+  const labels=h.time.slice(start,start+24).map(timeOnly);
+  const temps=h.temperature_2m.slice(start,start+24);
+  const rain=h.precipitation.slice(start,start+24);
+  if(tempChart)tempChart.destroy();
+  if(rainChart)rainChart.destroy();
+  const common={responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+    scales:{x:{ticks:{color:"#93a2ba",maxTicksLimit:8},grid:{color:"rgba(255,255,255,.05)"}},
+    y:{ticks:{color:"#93a2ba"},grid:{color:"rgba(255,255,255,.07)"}}}};
+  tempChart=new Chart($("tempChart"),{type:"line",data:{labels,datasets:[{data:temps,
+    borderColor:"#65aaff",backgroundColor:"rgba(101,170,255,.13)",fill:true,tension:.4,pointRadius:2}]},options:common});
+  rainChart=new Chart($("rainChart"),{type:"bar",data:{labels,datasets:[{data:rain,
+    backgroundColor:"rgba(80,165,255,.65)",borderRadius:5}]},options:common});
+}
+function makeAlerts(c,d,h){
+  const items=[];
+  const rain=d.precipitation_probability_max[0]??0;
+  const max=d.temperature_2m_max[0],min=d.temperature_2m_min[0];
+  if(rain>=60)items.push(["warn",`🌧️ ${tr("highRain")} (${rain}%).`]);
+  else if(rain>=30)items.push(["info",`🌦️ ${tr("someRain")} (${rain}%).`]);
+  else items.push(["good",`☀️ ${tr("noRain")}`]);
+  if(max>=35)items.push(["warn",`🔥 ${tr("highTemp")}: ${Math.round(max)}°C.`]);
+  if(min<=5)items.push(["warn",`🥶 ${tr("coldNight")}: ${Math.round(min)}°C.`]);
+  if(c.wind_speed_10m>=35)items.push(["warn",`💨 ${tr("strongWind")}: ${Math.round(c.wind_speed_10m)} km/h.`]);
+  if(c.weather_code>=95)items.push(["warn",`⛈️ ${tr("thunderNow")}`]);
+  $("alerts").innerHTML=items.map(x=>`<div class="alert ${x[0]}">${x[1]}</div>`).join("");
+}
+function renderBackup(d){
+  const c=d.current_condition[0];
+  $("temperature").textContent=c.temp_C;
+  $("feels").textContent=c.FeelsLikeC;
+  $("condition").textContent=c.weatherDesc[0].value;
+  $("currentIcon").textContent="🌤️";
+  $("humidity").textContent=c.humidity+"%";
+  $("wind").textContent=c.windspeedKmph+" km/h";
+  $("uv").textContent=c.uvIndex;
+  $("rain").textContent=c.chanceofrain+"%";
+  $("sunrise").textContent=d.weather[0].astronomy[0].sunrise;
+  $("sunset").textContent=d.weather[0].astronomy[0].sunset;
+  $("daylight").textContent=currentLanguage==="ar"?"بيانات حالية من المصدر الاحتياطي":currentLanguage==="fr"?"Conditions actuelles fournies par le service de secours":"Backup provider current conditions";
+  $("forecast").innerHTML=d.weather.map((x,i)=>`<div class="day">
+    <div class="day-name">${i===0?"Today":x.date}</div><div class="day-icon">🌤️</div>
+    <div class="day-temp">${x.maxtempC}° / ${x.mintempC}°</div>
+    <div class="day-rain">☂ ${x.hourly[4]?.chanceofrain??"--"}%</div></div>`).join("");
+  $("hourly").innerHTML="";
+  $("alerts").innerHTML=`<div class="alert info">${currentLanguage==="ar"?"يتم استخدام مصدر الطقس الاحتياطي. بعض تفاصيل التوقعات المتقدمة غير متاحة مؤقتاً.":currentLanguage==="fr"?"Source météo de secours utilisée. Certaines prévisions détaillées sont temporairement indisponibles.":"Using backup weather provider. Some advanced forecast details are temporarily unavailable."}</div>`;
+}
+async function loadExtras(t){
+  try{
+    const a=await fetchAir(t),c=a.current;
+    $("aqi").textContent=c.european_aqi??"--";
+    const q=c.european_aqi;
+    $("aqiText").textContent=q==null?tr("unavailable"):q<=20?tr("good"):q<=40?tr("fair"):q<=60?tr("moderate"):q<=80?tr("poor"):q<=100?tr("veryPoor"):tr("extremelyPoor");
+    $("airDetails").textContent=`PM2.5: ${c.pm2_5??"--"} · PM10: ${c.pm10??"--"} · Ozone: ${c.ozone??"--"}`;
+  }catch(e){$("aqiText").textContent=tr("airUnavailable");$("airDetails").textContent=tr("airServiceError")}
+  try{
+    const m=await fetchMarine(t),c=m.current;
+    $("seaTemp").textContent=c.sea_surface_temperature==null?"--°":c.sea_surface_temperature.toFixed(1)+"°";
+    $("seaDetails").textContent=`${tr("waveHeight")}: ${c.wave_height??"--"} m · ${tr("wavePeriod")}: ${c.wave_period??"--"} s`;
+  }catch(e){$("seaDetails").textContent=tr("marineUnavailable")}
+}
+async function changeTown(name){
+  if(!name) return;
+  currentTown=name;
+  const known=towns[name];
+  const displayName=known?.name || name;
+  $("placeName").textContent=displayName;
+  $("forecastPlace").textContent=displayName;
+  $("hourlyPlace").textContent=displayName;
+  setSource(tr("loadingCommune"),false);
+  await refreshWeather();
+}
+
+function setupMaps(){
+  const t = towns[currentTown];
+  const openFreeMapStyle = "https://tiles.openfreemap.org/styles/liberty";
+  const openFreeMapDarkStyle = "https://tiles.openfreemap.org/styles/dark";
+
+  // REGIONAL MAP — OpenFreeMap rendered by MapLibre GL JS.
+  mainMap = new maplibregl.Map({
+    container: "map",
+    style: openFreeMapStyle,
+    center: [t.lon, t.lat],
+    zoom: 10,
+    attributionControl: true
+  });
+  mainMap.addControl(new maplibregl.NavigationControl(), "top-right");
+  mainMap.on("load", () => {
+    Object.entries(towns).filter(([key,p]) => key !== "__gps__" && Number.isFinite(p.lat) && Number.isFinite(p.lon)).forEach(([key, p]) => {
+      const popup = new maplibregl.Popup({offset: 25}).setHTML(
+        `<strong>${p.name}</strong><br><button onclick="changeTown('${key}')">${tr("viewWeather")}</button>`
+      );
+      new maplibregl.Marker({color: "#268cff"})
+        .setLngLat([p.lon, p.lat])
+        .setPopup(popup)
+        .addTo(mainMap);
+    });
+    const selected = towns[currentTown];
+    currentMarker = new maplibregl.Marker({color:"#39d98a"}).setLngLat([selected.lon,selected.lat]).addTo(mainMap);
+  });
+  mainMap.on("error", e => console.warn("Regional map error:", e.error || e));
+
+  // RADAR MAP — same OpenFreeMap geography, with RainViewer radar tiles above it.
+  radarMap = new maplibregl.Map({
+    container: "radar",
+    style: openFreeMapDarkStyle,
+    center: [t.lon, t.lat],
+    zoom: 7,
+    maxZoom: 7,
+    attributionControl: true
+  });
+  radarMap.addControl(new maplibregl.NavigationControl(), "top-right");
+  radarMap.on("load", loadRadarOverlay);
+  radarMap.on("error", e => console.warn("Radar basemap error:", e.error || e));
+}
+
+async function loadRadarOverlay(){
+  const status = $("radarStatus");
+  try{
+    status.textContent = tr("radarFetching");
+    const response = await fetch("https://api.rainviewer.com/public/weather-maps.json", {cache:"no-store"});
+    if(!response.ok) throw new Error("RainViewer metadata request failed (HTTP " + response.status + ")");
+    const data = await response.json();
+    const frames = data.radar?.past || [];
+    if(!frames.length) throw new Error("No past radar frames are currently available");
+
+    const latest = frames[frames.length - 1];
+    const host = (data.host || "https://tilecache.rainviewer.com").replace(/\/$/, "");
+    const tileTemplate = `${host}${latest.path}/512/{z}/{x}/{y}/2/1_1.png`;
+
+    if(radarMap.getLayer("rainviewer-radar")) radarMap.removeLayer("rainviewer-radar");
+    if(radarMap.getSource("rainviewer-radar")) radarMap.removeSource("rainviewer-radar");
+
+    radarMap.addSource("rainviewer-radar", {
+      type: "raster",
+      tiles: [tileTemplate],
+      tileSize: 512,
+      minzoom: 0,
+      maxzoom: 7,
+      attribution: "Weather data by <a href='https://www.rainviewer.com/' target='_blank' rel='noopener'>RainViewer</a>"
+    });
+    radarMap.addLayer({
+      id: "rainviewer-radar",
+      type: "raster",
+      source: "rainviewer-radar",
+      paint: {"raster-opacity": 0.68, "raster-fade-duration": 200}
+    });
+    radarLayerReady = true;
+    const frameTime = latest.time ? new Date(latest.time * 1000).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}) : "latest available frame";
+    status.textContent = `Radar updated · ${frameTime} · past observations`;
+  }catch(error){
+    console.error("Radar unavailable:", error);
+    status.textContent = tr("radarUnavailable");
+  }
+}
+
+populateCommunes();
+applyTranslations();
+setupMaps();
+refreshWeather();
+setInterval(refreshWeather,15*60*1000);
+setInterval(() => { if(radarMap && radarMap.isStyleLoaded()) loadRadarOverlay(); },10*60*1000);
+setInterval(updateDate,60*1000);
+</script>
+
+<script>
+// Progressive Web App support. Weather feeds and map tiles remain online services;
+// the service worker caches the app shell, not live weather or radar data.
+let deferredInstallPrompt = null;
+const installAppButton = document.getElementById('installAppButton');
+window.addEventListener('beforeinstallprompt', (event) => {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+  if (installAppButton) installAppButton.hidden = false;
+});
+if (installAppButton) {
+  installAppButton.addEventListener('click', async () => {
+    if (!deferredInstallPrompt) {
+      alert('To install: use your browser menu and choose “Install app” or “Add to Home Screen”. On iPhone, open this site in Safari, tap Share, then Add to Home Screen.');
+      return;
+    }
+    deferredInstallPrompt.prompt();
+    await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    installAppButton.hidden = true;
+  });
+}
+window.addEventListener('appinstalled', () => {
+  if (installAppButton) installAppButton.hidden = true;
+  deferredInstallPrompt = null;
+});
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./service-worker.js').catch(err => console.warn('App offline support could not start:', err));
+  });
+}
+</script>
+
+</body>
+</html>
